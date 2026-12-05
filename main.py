@@ -8,6 +8,7 @@ competition's 1-300 character gate, and saves it to entry.txt.
 """
 
 import os
+import re
 import sys
 
 # Snapshot of the tape on Dec 5, 2026 (CST): SOL trading near $56.50,
@@ -41,24 +42,53 @@ def compose() -> str:
     return f"{forecast()}: {reasoning()}; {breaker()}."
 
 
+def dollar_levels(text: str) -> list[float]:
+    """Pull every $ price mentioned in the text, in order."""
+    return [float(m) for m in re.findall(r"\$(\d+(?:\.\d+)?)", text)]
+
+
 def check_gate(text: str) -> None:
-    """Enforce the competition gate: 1-300 non-blank characters."""
+    """Enforce the competition gate and the call's own coherence.
+
+    Gate: 1-300 non-blank characters, in one or two sentences.
+    Coherence: the invalidation price must sit below the forecast
+    close, or the call would be wrong the moment it is written.
+    """
     if not text.strip():
         raise ValueError("entry text is blank")
     if len(text) > GATE_LIMIT:
         raise ValueError(
             f"entry is {len(text)} chars, over the {GATE_LIMIT} limit"
         )
+    sentences = len(re.findall(r"[.!?](?:\s+[A-Z]|$)", text))
+    if not 1 <= sentences <= 2:
+        raise ValueError(
+            f"entry has {sentences} sentences, expected 1 or 2"
+        )
+    levels = dollar_levels(text)
+    if len(levels) < 2:
+        raise ValueError("entry names fewer than two $ prices")
+    if levels[-1] >= levels[0]:
+        raise ValueError(
+            f"invalidation ${levels[-1]:g} is not below forecast "
+            f"${levels[0]:g}"
+        )
 
 
 def emit(text: str) -> str:
-    """Write the entry file and return the path it landed at."""
+    """Write the entry file atomically and return its path.
+
+    The text goes to a temporary file in the same folder first, then
+    replaces entry.txt, so a reader never sees a half-written file.
+    """
     folder = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(folder, exist_ok=True)
     target = os.path.join(folder, "entry.txt")
-    with open(target, "w", encoding="utf-8") as handle:
+    staging = target + ".tmp"
+    with open(staging, "w", encoding="utf-8") as handle:
         handle.write(text + "\n")
-    os.chmod(target, 0o644)
+    os.chmod(staging, 0o644)
+    os.replace(staging, target)
     return target
 
 
