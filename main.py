@@ -1,57 +1,72 @@
 #!/usr/bin/env python3
-"""SOL Tomorrow: The Sharpest Call Wins - make.fun entry.
+"""SOL Tomorrow entry — a one-sentence SOL price call for Dec 6, 2026.
 
-Builds a one-line Solana price call for tomorrow (Dec 6, 2026) from
-three named parts - the call, the market thesis and the invalidation
-level - validates it against the competition gate (1-300 characters),
-and writes it to /output/entry.txt.
+The entry names tomorrow's SOL close, the market reasoning behind
+it, and the price level that would prove the call wrong. This script
+builds that sentence from its three pieces, checks it against the
+competition's 1-300 character gate, and saves it to entry.txt.
 """
 
 import os
 import sys
 
-# Live market facts checked on Dec 5, 2026 (all times CST):
-#   SOL ~$56.50, down ~18% in 24h; Dec 4 close $57.61 after a $69.90
-#   high and a $52.00 intraday low; 24h volume ~$8.9B.
-CALL = "SOL closes Dec 6 at $62"
+# Snapshot of the tape on Dec 5, 2026 (CST): SOL trading near $56.50,
+# down roughly 18% over 24 hours. Dec 4 settled at $57.61 after
+# printing a $69.90 high and a $52.00 low, on about $8.9B of volume.
 
-THESIS = (
-    "after today's 18% flush from $69 to a $52 low on $8.9B volume, "
-    "leveraged longs are washed out and the selling looks exhausted, "
-    "so a bounce back toward the broken $60-62 support beats a fresh low"
-)
-
-INVALIDATION = "invalid if SOL closes below $52"
-
-MAX_CHARS = 300
+GATE_LIMIT = 300
 
 
-def build_line() -> str:
-    """Assemble the entry line: call, thesis, then invalidation."""
-    parts = [CALL, THESIS, INVALIDATION]
-    line = ": ".join([parts[0], parts[1]]) + "; " + parts[2] + "."
-    return line
+def forecast() -> str:
+    """The price prediction itself: where SOL closes tomorrow."""
+    return "SOL closes Dec 6 at $62"
 
 
-def validate(line: str) -> None:
-    if not line.strip():
-        raise ValueError("entry line is empty")
-    if len(line) > MAX_CHARS:
+def reasoning() -> str:
+    """Why the bounce wins: the flush cleared out leveraged longs."""
+    return (
+        "after today's 18% flush from $69 to a $52 low on $8.9B volume, "
+        "leveraged longs are washed out and the selling looks exhausted, "
+        "so a bounce back toward the broken $60-62 support beats a fresh low"
+    )
+
+
+def breaker() -> str:
+    """The level that would prove the call wrong."""
+    return "invalid if SOL closes below $52"
+
+
+def compose() -> str:
+    """Join the three pieces into the single entry sentence."""
+    return f"{forecast()}: {reasoning()}; {breaker()}."
+
+
+def check_gate(text: str) -> None:
+    """Enforce the competition gate: 1-300 non-blank characters."""
+    if not text.strip():
+        raise ValueError("entry text is blank")
+    if len(text) > GATE_LIMIT:
         raise ValueError(
-            f"entry line is {len(line)} chars, over the {MAX_CHARS} limit"
+            f"entry is {len(text)} chars, over the {GATE_LIMIT} limit"
         )
 
 
+def emit(text: str) -> str:
+    """Write the entry file and return the path it landed at."""
+    folder = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, "entry.txt")
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(text + "\n")
+    os.chmod(target, 0o644)
+    return target
+
+
 def main() -> int:
-    line = build_line()
-    validate(line)
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(line + "\n")
-    os.chmod(path, 0o644)
-    print(f"Wrote {len(line)}-char entry to {path}")
+    text = compose()
+    check_gate(text)
+    path = emit(text)
+    print(f"Wrote {len(text)}-char entry to {path}")
     return 0
 
 
